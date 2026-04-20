@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Strategic Fusion Dashboard | Multi-Source Intelligence</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <style>
+        :root {
+            --bg-deep: #0f1923;
+            --bg-panel: #1a2535;
+            --text-main: #e0e0e0;
+            --text-dim: #a0a0a0;
+            --accent-osint: #378ADD;
+            --accent-humint: #639922;
+            --accent-imint: #D85A30;
+            --accent-estimated: #BA7517;
+            --border-color: #2a3a4a;
+            --font-mono: 'Courier New', Courier, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Top Nav */
+        header {
+            height: 60px;
+            background-color: var(--bg-panel);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            z-index: 1000;
+        }
+
+        .logo {
+            font-size: 1.2rem;
+            font-weight: bold;
+            letter-spacing: 1px;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .layer-toggles {
+            display: flex;
+            gap: 10px;
+        }
+
+        .toggle-btn {
+            background: transparent;
+            border: 1px solid currentColor;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+        }
+
+        .toggle-btn.osint {
+            color: var(--accent-osint);
+        }
+
+        .toggle-btn.humint {
+            color: var(--accent-humint);
+        }
+
+        .toggle-btn.imint {
+            color: var(--accent-imint);
+        }
+
+        .toggle-btn.estimated {
+            color: var(--accent-estimated);
+        }
+
+        .toggle-btn.active.osint {
+            background-color: var(--accent-osint);
+            color: #fff;
+        }
+
+        .toggle-btn.active.humint {
+            background-color: var(--accent-humint);
+            color: #fff;
+        }
+
+        .toggle-btn.active.imint {
+            background-color: var(--accent-imint);
+            color: #fff;
+        }
+
+        .toggle-btn.active.estimated {
+            background-color: var(--accent-estimated);
+            color: #fff;
+        }
+
+        /* Main Content */
+        main {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        #map {
+            flex: 3;
+            /* ~75% */
+            background: #000;
+        }
+
+        aside {
+            flex: 1;
+            /* ~25% */
+            background-color: var(--bg-panel);
+            border-left: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            min-width: 320px;
+        }
+
+        /* Sidebar Sections */
+        .sidebar-section {
+            padding: 15px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .sidebar-title {
+            font-size: 0.75rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            margin-bottom: 12px;
+            letter-spacing: 1px;
+        }
+
+        /* Summary Panel */
+        .summary-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .stat-card {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid #2a3a4a;
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            color: var(--text-dim);
+        }
+
+        .stat-value {
+            font-size: 1.2rem;
+            font-family: var(--font-mono);
+            font-weight: bold;
+        }
+
+        /* Ingestion Zones */
+        .drop-zone {
+            border: 1px dashed #4a5a6a;
+            border-radius: 6px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 10px;
+            background: rgba(0, 0, 0, 0.1);
+            transition: border-color 0.2s;
+            cursor: pointer;
+        }
+
+        .drop-zone:hover {
+            border-color: #fff;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .drop-zone p {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+        }
+
+        .btn-test {
+            width: 100%;
+            background: #2a3a4a;
+            color: #fff;
+            border: none;
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            margin-top: 5px;
+        }
+
+        .btn-test:hover {
+            background: #3a4a5a;
+        }
+
+        /* Activity Log */
+        .activity-log {
+            flex: 1;
+            overflow-y: auto;
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+        }
+
+        .log-entry {
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            gap: 8px;
+        }
+
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+
+        .log-type-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            margin-top: 4px;
+            flex-shrink: 0;
+        }
+
+        .log-time {
+            color: var(--text-dim);
+        }
+
+        /* Status Bar */
+        footer {
+            height: 30px;
+            background-color: var(--bg-deep);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 15px;
+            font-size: 0.75rem;
+            font-family: var(--font-mono);
+        }
+
+        .status-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .pulse {
+            width: 8px;
+            height: 8px;
+            background-color: #00ffaa;
+            border-radius: 50%;
+            box-shadow: 0 0 0 rgba(0, 255, 170, 0.4);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(0, 255, 170, 0.7);
+            }
+
+            70% {
+                transform: scale(1);
+                box-shadow: 0 0 0 6px rgba(0, 255, 170, 0);
+            }
+
+            100% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(0, 255, 170, 0);
+            }
+        }
+
+        /* Leaflet Overrides */
+        .leaflet-popup-content-wrapper {
+            background-color: var(--bg-panel);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 0;
+        }
+
+        .leaflet-popup-tip {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-color);
+        }
+
+        .intel-popup {
+            padding: 12px;
+            min-width: 240px;
+        }
+
+        .popup-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 5px;
+        }
+
+        .node-id {
+            font-weight: bold;
+            font-family: var(--font-mono);
+        }
+
+        .type-badge {
+            font-size: 0.65rem;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .popup-row {
+            margin-bottom: 4px;
+            font-size: 0.75rem;
+        }
+
+        .popup-label {
+            color: var(--text-dim);
+            width: 60px;
+            display: inline-block;
+        }
+
+        .popup-value {
+            font-family: var(--font-mono);
+        }
+
+        .popup-text {
+            margin-top: 10px;
+            font-size: 0.8rem;
+            line-height: 1.3;
+            color: #fff;
+        }
+
+        .imint-visual {
+            margin-top: 10px;
+            width: 220px;
+            height: 110px;
+            background: #1a2535;
+            border: 1px solid #3a4a5a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .imint-visual img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: cover;
+        }
+
+        .no-imagery {
+            font-size: 0.65rem;
+            color: var(--text-dim);
+            font-style: italic;
+            text-align: center;
+            padding: 10px;
+            border: 1px dashed #3a4a5a;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="logo">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <circle cx="12" cy="12" r="3" />
+                <path d="M7 7l10 10M17 7L7 10" />
+            </svg>
+            STRATEGIC FUSION DASHBOARD
+        </div>
+        <div class="layer-toggles">
+            <button class="toggle-btn osint active" onclick="toggleLayer('osint')">OSINT</button>
+            <button class="toggle-btn humint active" onclick="toggleLayer('humint')">HUMINT</button>
+            <button class="toggle-btn imint active" onclick="toggleLayer('imint')">IMINT</button>
+            <button class="toggle-btn estimated active" onclick="toggleLayer('estimated')">ESTIMATED</button>
+        </div>
+    </header>
+
+    <main>
+        <div id="map"></div>
+        <aside>
+            <div class="sidebar-section">
+                <div class="sidebar-title">Intelligence Summary</div>
+                <div class="summary-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">OSINT</div>
+                        <div class="stat-value" id="count-osint" style="color: var(--accent-osint)">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">HUMINT</div>
+                        <div class="stat-value" id="count-humint" style="color: var(--accent-humint)">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">IMINT</div>
+                        <div class="stat-value" id="count-imint" style="color: var(--accent-imint)">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">ESTIMATED</div>
+                        <div class="stat-value" id="count-estimated" style="color: var(--accent-estimated)">0</div>
+                    </div>
+                    <div class="stat-card" style="grid-column: span 2;">
+                        <div class="stat-label">TOTAL FUSED NODES</div>
+                        <div class="stat-value" id="count-total">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <div class="sidebar-title">Data Ingestion</div>
+
+                <div class="ingestion-item">
+                    <div class="drop-zone" id="drop-osint" ondragover="handleDragOver(event)"
+                        ondrop="handleDrop(event, 'osint')">
+                        <p>Drop OSINT File (CSV/JSON)</p>
+                    </div>
+                    <button class="btn-test" onclick="addTestNode('osint')">Add Test OSINT</button>
+                </div>
+
+                <div class="ingestion-item" style="margin-top: 15px;">
+                    <div class="drop-zone" id="drop-humint" ondragover="handleDragOver(event)"
+                        ondrop="handleDrop(event, 'humint')">
+                        <p>Drop HUMINT Report (CSV/JSON)</p>
+                    </div>
+                    <button class="btn-test" onclick="addTestNode('humint')">Add Test HUMINT</button>
+                </div>
+
+                <div class="ingestion-item" style="margin-top: 15px;">
+                    <div class="drop-zone" id="drop-imint" ondragover="handleDragOver(event)"
+                        ondrop="handleDrop(event, 'imint')">
+                        <p>Drop IMINT Imagery (JPG/JPEG)</p>
+                    </div>
+                    <button class="btn-test" onclick="addTestNode('imint')">Add Test IMINT</button>
+                </div>
+            </div>
+
+            <div class="sidebar-section activity-log" id="activity-log">
+                <div class="sidebar-title">Activity Log</div>
+                <!-- Log entries will appear here -->
+            </div>
+        </aside>
+    </main>
+
+    <footer>
+        <div class="status-left">
+            <div class="pulse"></div>
+            <span>LIVE FEED ACTIVE</span>
+            <span style="color: var(--text-dim); margin-left: 10px;">|</span>
+            <span id="active-layers-text">Active Layers: 4</span>
+        </div>
+        <div id="utc-clock">2026-04-19 14:45:00 UTC</div>
+    </footer>
+
+    <!-- Leaflet JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <script>
+        // Configuration
+        const MAP_CENTER = [33.8, 72.5];
+        const DEFAULT_ZOOM = 8;
+
+        let map;
+        const layers = {
+            osint: L.layerGroup(),
+            humint: L.layerGroup(),
+            imint: L.layerGroup(),
+            estimated: L.layerGroup()
+        };
+
+        const counts = { osint: 0, humint: 0, imint: 0, estimated: 0 };
+        const layerVisible = { osint: true, humint: true, imint: true, estimated: true };
+
+        // Initialization
+        function init() {
+            // Initialize Map
+            map = L.map('map', {
+                zoomControl: false,
+                attributionControl: false
+            }).setView(MAP_CENTER, DEFAULT_ZOOM);
+
+            // Dark Matter tiles
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                maxZoom: 19
+            }).addTo(map);
+
+            // Add layers to map
+            Object.values(layers).forEach(lg => lg.addTo(map));
+
+            // Load Sample Data
+            loadPreloadedData();
+
+            // Start Clock
+            setInterval(updateClock, 1000);
+            updateClock();
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const utcStr = now.toISOString().replace('T', ' ').substring(0, 19) + ' UTC';
+            document.getElementById('utc-clock').textContent = utcStr;
+        }
+
+        // Node Factory
+        function createNode(type, data) {
+            let marker;
+            const color = getAccentColor(type);
+
+            if (type === 'osint') {
+                marker = L.circleMarker([data.lat, data.lng], {
+                    radius: 6,
+                    fillColor: color,
+                    color: '#fff',
+                    weight: 1,
+                    fillOpacity: 0.8
+                });
+            } else if (type === 'humint') {
+                // Diamond shape via path (simplified for circleMarker with custom style)
+                marker = L.circleMarker([data.lat, data.lng], {
+                    radius: 7,
+                    fillColor: color,
+                    color: '#fff',
+                    weight: 1,
+                    fillOpacity: 0.8,
+                    className: 'marker-diamond' // We can style this via CSS if needed, but standard circle is OK for now
+                });
+                // Overriding to look like diamond (using divIcon for true diamond/square)
+                marker = L.marker([data.lat, data.lng], {
+                    icon: L.divIcon({
+                        className: 'custom-div-icon',
+                        html: `<div style="width: 12px; height: 12px; background: ${color}; transform: rotate(45deg); border: 1px solid #fff;"></div>`,
+                        iconSize: [12, 12],
+                        iconAnchor: [6, 6]
+                    })
+                });
+            } else if (type === 'imint') {
+                marker = L.marker([data.lat, data.lng], {
+                    icon: L.divIcon({
+                        className: 'custom-div-icon',
+                        html: `<div style="width: 12px; height: 12px; background: ${color}; border: 1px solid #fff;"></div>`,
+                        iconSize: [12, 12],
+                        iconAnchor: [6, 6]
+                    })
+                });
+            } else if (type === 'estimated') {
+                marker = L.circleMarker([data.lat, data.lng], {
+                    radius: 8,
+                    fillColor: 'transparent',
+                    color: color,
+                    weight: 2,
+                    dashArray: '4, 4',
+                    fillOpacity: 0.1
+                });
+                // Add a small center dot
+                L.circleMarker([data.lat, data.lng], {
+                    radius: 2,
+                    fillColor: color,
+                    color: color,
+                    weight: 1,
+                    fillOpacity: 1
+                }).addTo(layers.estimated);
+            }
+
+            // Hover events
+            let hoverTimer;
+            marker.on('mouseover', function (e) {
+                hoverTimer = setTimeout(() => {
+                    const popup = L.popup({
+                        offset: [0, -5],
+                        closeButton: false,
+                        className: 'custom-popup-wrapper'
+                    })
+                        .setLatLng(e.latlng)
+                        .setContent(generatePopupHTML(type, data))
+                        .openOn(map);
+                }, 50);
+            });
+
+            marker.on('mouseout', function () {
+                clearTimeout(hoverTimer);
+                map.closePopup();
+            });
+
+            marker.addTo(layers[type]);
+
+            // Update stats and log
+            counts[type]++;
+            updateStats();
+            logActivity(type, `${type.toUpperCase()} node ${data.id} registered from ${data.source}`);
+        }
+
+        function generatePopupHTML(type, data) {
+            const color = getAccentColor(type);
+            let visualHTML = '';
+
+            if (type === 'imint') {
+                if (data.image) {
+                    visualHTML = `<div class="imint-visual"><img src="${data.image}" alt="sat-data"></div>`;
+                } else {
+                    // SVG Satellite Placeholder
+                    visualHTML = `
+                <div class="imint-visual">
+                    <svg width="220" height="110" viewBox="0 0 220 110">
+                        <rect width="220" height="110" fill="#1a2535"/>
+                        <!-- Roads -->
+                        <line x1="0" y1="50" x2="220" y2="60" stroke="#3a4a5a" stroke-width="4"/>
+                        <line x1="100" y1="0" x2="110" y2="110" stroke="#3a4a5a" stroke-width="3"/>
+                        <!-- Structures -->
+                        <rect x="20" y="20" width="30" height="20" fill="#4a5a6a"/>
+                        <rect x="60" y="15" width="15" height="15" fill="#4a5a6a"/>
+                        <rect x="150" y="70" width="40" height="25" fill="#4a5a6a"/>
+                        <!-- Vehicles -->
+                        <rect x="105" y="48" width="8" height="4" fill="${color}"/>
+                        <rect x="120" y="52" width="8" height="4" fill="${color}"/>
+                        <rect x="40" y="80" width="6" height="3" fill="${color}"/>
+                        <text x="5" y="105" font-family="monospace" font-size="8" fill="#5a6a7a">SAT-IMINT / CLASSIFIED</text>
+                    </svg>
+                </div>`;
+                }
+            } else {
+                visualHTML = `<div class="no-imagery">No imagery available for ${type.toUpperCase()} node</div>`;
+            }
+
+            return `
+            <div class="intel-popup">
+                <div class="popup-header">
+                    <span class="node-id">${data.id}</span>
+                    <span class="type-badge" style="background-color: ${color}">${type.toUpperCase()}</span>
+                </div>
+                <div class="popup-row"><span class="popup-label">Source:</span><span class="popup-value">${data.source}</span></div>
+                <div class="popup-row"><span class="popup-label">Lat:</span><span class="popup-value">${data.lat.toFixed(4)}</span></div>
+                <div class="popup-row"><span class="popup-label">Lng:</span><span class="popup-value">${data.lng.toFixed(4)}</span></div>
+                <div class="popup-row"><span class="popup-label">Time:</span><span class="popup-value">${data.timestamp}</span></div>
+                <div class="popup-text">${data.description}</div>
+                ${visualHTML}
+            </div>
+        `;
+        }
+
+        function getAccentColor(type) {
+            switch (type) {
+                case 'osint': return '#378ADD';
+                case 'humint': return '#639922';
+                case 'imint': return '#D85A30';
+                case 'estimated': return '#BA7517';
+                default: return '#fff';
+            }
+        }
+
+        // Layer Management
+        function toggleLayer(type) {
+            const btn = document.querySelector(`.toggle-btn.${type}`);
+            layerVisible[type] = !layerVisible[type];
+
+            if (layerVisible[type]) {
+                map.addLayer(layers[type]);
+                btn.classList.add('active');
+            } else {
+                map.removeLayer(layers[type]);
+                btn.classList.remove('active');
+            }
+
+            const activeCount = Object.values(layerVisible).filter(v => v).length;
+            document.getElementById('active-layers-text').textContent = `Active Layers: ${activeCount}`;
+        }
+
+        // Stats and Logs
+        function updateStats() {
+            document.getElementById('count-osint').textContent = counts.osint;
+            document.getElementById('count-humint').textContent = counts.humint;
+            document.getElementById('count-imint').textContent = counts.imint;
+            document.getElementById('count-estimated').textContent = counts.estimated;
+            document.getElementById('count-total').textContent = Object.values(counts).reduce((a, b) => a + b, 0);
+        }
+
+        function logActivity(type, message) {
+            const log = document.getElementById('activity-log');
+            const now = new Date();
+            const timeStr = now.toTimeString().substring(0, 8);
+
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `
+            <div class="log-type-dot" style="background-color: ${getAccentColor(type)}"></div>
+            <div class="log-time">[${timeStr}]</div>
+            <div class="log-msg">${message}</div>
+        `;
+
+            // Insert after the title
+            const firstEntry = log.querySelector('.log-entry');
+            if (firstEntry) {
+                log.insertBefore(entry, firstEntry);
+            } else {
+                log.appendChild(entry);
+            }
+        }
+
+        // Data Ingestion
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        function handleDrop(e, type) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                processFile(files[0], type);
+            }
+        }
+
+        function processFile(file, type) {
+            const reader = new FileReader();
+
+            if (type === 'imint') {
+                reader.onload = function (e) {
+                    const base64 = e.target.result;
+                    const randomOffset = () => (Math.random() - 0.5) * 0.5;
+                    addNode(type, {
+                        id: 'I-' + Math.floor(Math.random() * 9000 + 1000),
+                        lat: MAP_CENTER[0] + randomOffset(),
+                        lng: MAP_CENTER[1] + randomOffset(),
+                        source: file.name,
+                        description: `Analyst upload: ${file.name}. Visual confirmation requested.`,
+                        timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
+                        image: base64
+                    });
+                };
+                reader.readAsDataURL(file);
+            } else {
+                reader.onload = function (e) {
+                    try {
+                        const content = e.target.result;
+                        let data;
+                        if (file.name.endsWith('.json')) {
+                            data = JSON.parse(content);
+                        } else {
+                            // Very simple CSV parser (header: id,lat,lng,source,desc)
+                            const lines = content.split('\n');
+                            const part = lines[1].split(',');
+                            data = { id: part[0], lat: parseFloat(part[1]), lng: parseFloat(part[2]), source: part[3], description: part[4] };
+                        }
+
+                        if (Array.isArray(data)) {
+                            data.forEach(item => addNode(type, item));
+                        } else {
+                            addNode(type, data);
+                        }
+                    } catch (err) {
+                        logActivity(type, `ERROR: Failed to parse ${file.name}`);
+                    }
+                };
+                reader.readAsText(file);
+            }
+        }
+
+        function addNode(type, data) {
+            // Ensure defaults
+            data.id = data.id || (type[0].toUpperCase() + Math.floor(Math.random() * 1000));
+            data.lat = data.lat || MAP_CENTER[0];
+            data.lng = data.lng || MAP_CENTER[1];
+            data.source = data.source || 'Manual Ingest';
+            data.timestamp = data.timestamp || new Date().toISOString().substring(0, 16);
+            data.description = data.description || 'No description provided.';
+
+            createNode(type, data);
+        }
+
+        function addTestNode(type) {
+            const randomOffset = () => (Math.random() - 0.5) * 1.0;
+            const id = type[0].toUpperCase() + Math.floor(Math.random() * 900 + 100);
+
+            const descriptions = {
+                osint: "Signal intelligence burst detected. Multiple pings on known frequencies.",
+                humint: "Confidential informant reports unusual logistical activity in vicinity.",
+                imint: "Aerial reconnaissance shows structural changes to primary facility.",
+                estimated: "Trajectory projection based on last intercepted telemetry."
+            };
+
+            addNode(type, {
+                id: id,
+                lat: MAP_CENTER[0] + randomOffset(),
+                lng: MAP_CENTER[1] + randomOffset(),
+                source: 'Simulator v1.2',
+                description: descriptions[type],
+                timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16)
+            });
+        }
+
+        // Sample Data
+        function loadPreloadedData() {
+            const osint = [
+                { id: 'O1', lat: 33.85, lng: 72.10, source: 'MongoDB', description: 'Social media cluster — 12 posts flagged, negative sentiment, keywords: convoy, movement', timestamp: '2026-04-19 04:22 UTC' },
+                { id: 'O2', lat: 34.20, lng: 73.50, source: 'AWS S3', description: 'News signal — 3 regional articles. Keywords: checkpoint, border, staging', timestamp: '2026-04-19 05:10 UTC' },
+                { id: 'O3', lat: 33.50, lng: 73.00, source: 'MongoDB', description: 'Forum chatter — 47 unique users on darknet thread discussing supply routes', timestamp: '2026-04-19 06:45 UTC' }
+            ];
+
+            const humint = [
+                { id: 'H1', lat: 33.20, lng: 71.80, source: 'Manual CSV', description: 'Alpha team field report: 4x unmarked vehicles heading NE. Confidence: HIGH', timestamp: '2026-04-19 03:15 UTC' },
+                { id: 'H2', lat: 34.50, lng: 74.10, source: 'JSON Upload', description: 'Source debrief: forward logistics base confirmed in Sector 7. Verified.', timestamp: '2026-04-19 07:00 UTC' },
+                { id: 'H3', lat: 33.40, lng: 73.80, source: 'Manual CSV', description: 'Radio intercept: 5 transmissions on 142.5 MHz within 2hr window', timestamp: '2026-04-19 08:30 UTC' }
+            ];
+
+            const imint = [
+                { id: 'I1', lat: 33.90, lng: 72.80, source: 'JPEG Upload', description: 'SAT imagery: 15x heavy vehicles, 3x new structures. Change detected vs T-7d', timestamp: '2026-04-19 02:00 UTC' },
+                { id: 'I2', lat: 33.30, lng: 73.30, source: 'JPG Upload', description: 'Drone pass Route Alpha: road passable, no obstructions, 2 thermal signatures', timestamp: '2026-04-19 09:00 UTC' },
+                { id: 'I3', lat: 33.60, lng: 74.30, source: 'JPEG Upload', description: 'Bridge sector: intact. Low vehicle density. Possible staging area 400m south.', timestamp: '2026-04-19 10:15 UTC' }
+            ];
+
+            const estimated = [
+                { id: 'E1', lat: 33.10, lng: 72.50, source: 'Kalman Filter', description: 'Predicted position — estimated from last 2 known coordinates. Confidence: 74%', timestamp: '2026-04-19 10:45 UTC' }
+            ];
+
+            osint.forEach(d => createNode('osint', d));
+            humint.forEach(d => createNode('humint', d));
+            imint.forEach(d => createNode('imint', d));
+            estimated.forEach(d => createNode('estimated', d));
+        }
+
+        window.onload = init;
+
+    </script>
+
+</body>
+
+</html>
